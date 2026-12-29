@@ -6,6 +6,7 @@ const ABAS = {
   Pagamentos: ['id', 'pessoa', 'valor', 'data', 'mes'],
   Pagas: ['chave', 'data', 'valor'],
   Puladas: ['chave', 'data'],
+  Ajustes: ['id', 'mes', 'valor', 'modo'],
   Limites: ['id', 'tipo', 'alvo', 'valor'],
   Recorrentes: ['id', 'valor', 'cartao', 'descricao', 'dia', 'origem'],
   Renda: ['id', 'tipo', 'valor', 'mes', 'data'],
@@ -50,6 +51,7 @@ function carregarTudo_() {
     limites: lerAba_('Limites'),
     guardado: lerAba_('Guardado'),
     puladas: lerAba_('Puladas').map(p => String(p.chave)),
+    ajustes: lerAba_('Ajustes'),
   };
 }
 
@@ -63,8 +65,17 @@ function dataCompra_(l) {
 
 function fixasDoMes_(b, mes) {
   return b.fixas.filter(f => f.inicio <= mes).map(f => ({
-    chave: 'fixa:' + f.id, data: mes + '-01', cartao: 'Contas fixas', categoria: 'Contas fixas', descricao: f.descricao, parcela: '', valor: paraCentavos(Number(f.valor)),
+    chave: 'fixa:' + f.id, data: mes + '-01', cartao: 'Contas fixas', categoria: 'Contas fixas', descricao: f.descricao, parcela: '', valor: paraCentavos(Number(valorFixa_(b, f, mes))),
   }));
+}
+
+// Ajuste 'so' vale no próprio mês; 'diante' vale até aparecer outro. Sem ajuste, o valor cadastrado.
+function valorFixa_(b, f, mes) {
+  const meus = b.ajustes.filter(a => String(a.id) === String(f.id));
+  const so = meus.find(a => a.modo === 'so' && String(a.mes) === mes);
+  if (so) return so.valor;
+  const diante = meus.filter(a => a.modo === 'diante' && String(a.mes) <= mes).sort((x, y) => String(x.mes).localeCompare(String(y.mes))).pop();
+  return diante ? diante.valor : f.valor;
 }
 
 // Nome da assinatura: o banco varia o resto ('Netflix.Com', 'Netflix Entretenimento', 'Pb*Revista').
@@ -373,6 +384,18 @@ function marcarPulada(chave, pulada) {
     if (pulada) outras.push({ chave: chave, data: hoje_() });
     gravar_('Puladas', outras);
     if (pulada) gravar_('Pagas', lerAba_('Pagas').filter(p => p.chave !== chave), 3);
+  });
+}
+
+function salvarValorFixa(chave, valor, daquiEmDiante) {
+  const partes = /^fixa:(.+):(\d{4}-\d{2})$/.exec(chave);
+  if (!partes) throw new Error('Só o valor de conta fixa pode ser editado');
+  const [, id, mes] = partes;
+  const centavos = valorPositivo_(valor);
+  comTrava_(() => {
+    const outros = lerAba_('Ajustes').filter(a => String(a.id) !== id ||
+      (daquiEmDiante ? String(a.mes) < mes : !(a.modo === 'so' && String(a.mes) === mes)));
+    gravar_('Ajustes', outros.concat({ id: id, mes: mes, valor: centavos / 100, modo: daquiEmDiante ? 'diante' : 'so' }), 3);
   });
 }
 

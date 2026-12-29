@@ -165,6 +165,7 @@ function telaContas() {
         c.previsto ? el('div', { className: 'm', textContent: 'inclui ' + brl(c.previsto) + ' previsto' }) : null,
         c.pulada ? el('div', { className: 'm', textContent: 'Não vou pagar neste mês' }) : null),
       el('div', { className: 'acoes' },
+        c.fixa && !c.pulada ? el('button', { className: 's', textContent: 'Editar valor', onclick: () => abrirValor(c) }) : null,
         c.fixa ? el('button', { className: 's', textContent: c.pulada ? 'Desfazer' : 'Pular mês',
           onclick: () => chamar('marcarPulada', [c.chave, !c.pulada], () => carregar(D.mes)) }) : null,
         c.pulada ? null : el('button', { className: 's' + (c.paga ? ' paga' : ''), textContent: c.paga ? '✓ Pago' : 'Marcar pago',
@@ -185,6 +186,19 @@ function telaCompras() {
             : i.repetivel ? el('button', { className: 's', textContent: 'Repetir todo mês', onclick: () => chamar('marcarRecorrente', [i.chave], () => carregar(D.mes, 'Vai aparecer nos próximos meses')) }) : null,
           el('button', { className: 's', textContent: 'Ratear', onclick: () => abrirRateio(i) })))), i.cartao);
   }));
+}
+
+function abrirValor(c) {
+  const d = $('#dlg');
+  const valor = el('input', { inputMode: 'decimal', value: (c.total / 100).toFixed(2).replace('.', ','), ariaLabel: 'Novo valor' });
+  const salvar = diante => () => chamar('salvarValorFixa', [c.chave, valor.value, diante], () => { d.close(); carregar(D.mes, 'Valor atualizado'); });
+  d.replaceChildren(
+    el('b', { textContent: c.nome + ' — ' + nomeMes(D.mes) }),
+    campo('Novo valor', valor),
+    el('button', { className: 'p', textContent: 'Só neste mês', onclick: salvar(false) }),
+    el('button', { className: 'p', textContent: 'Deste mês em diante', onclick: salvar(true) }),
+    el('button', { className: 's', textContent: 'Cancelar', onclick: () => d.close() }));
+  d.showModal();
 }
 
 // Caixa com uma linha por pessoa; vazio = não participa.
