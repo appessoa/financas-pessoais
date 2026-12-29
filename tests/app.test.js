@@ -13,7 +13,7 @@ function ambiente(lancs = []) {
   });
   let n = 0;
   const api = carregar(['Config.js', 'Dinheiro.js', 'Faturas.js', 'Importacao.js', 'Sincronizacao.js', 'Contas.js'],
-    ['CONFIG', 'telaDados', 'salvarGasto', 'salvarRateio', 'salvarPagamento', 'marcarPaga', 'marcarPulada', 'salvarRenda', 'apagarRenda', 'salvarGuardado', 'previsao', 'painel', 'salvarLimite', 'apagarLimite', 'marcarRecorrente', 'pararRecorrente', 'textoExportacao'], {
+    ['CONFIG', 'telaDados', 'salvarGasto', 'salvarRateio', 'salvarPagamento', 'marcarPaga', 'marcarPulada', 'salvarValorFixa', 'salvarRenda', 'apagarRenda', 'salvarGuardado', 'previsao', 'painel', 'salvarLimite', 'apagarLimite', 'marcarRecorrente', 'pararRecorrente', 'textoExportacao'], {
       SpreadsheetApp: { getActive: () => ({ getSheetByName: x => (x in abas ? aba(x) : null), insertSheet: x => { abas[x] = []; return aba(x); } }) },
       LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
       Utilities: { formatDate: () => '2026-12-28', getUuid: () => 'u' + (++n) },
@@ -220,4 +220,17 @@ test('marcar e desmarcar conta paga', () => {
   assert.equal(conta().paga, true);
   api.marcarPaga('fatura:MercadoPago:2027-02', false);
   assert.equal(conta().paga, false);
+});
+test('valor de conta fixa pode mudar só num mês ou dali em diante', () => {
+  const { api } = ambiente();
+  const curso = m => api.telaDados(m).contas.find(c => c.nome === 'Curso').total;
+  api.salvarValorFixa('fixa:curso:2027-02', '721,40', false);
+  assert.deepEqual([curso('2027-01'), curso('2027-02'), curso('2027-03')], [74000, 72140, 74000]);
+  api.salvarValorFixa('fixa:curso:2027-04', '750', true);
+  assert.deepEqual([curso('2027-02'), curso('2027-03'), curso('2027-04'), curso('2027-09')], [72140, 74000, 75000, 75000]);
+  api.salvarValorFixa('fixa:curso:2027-03', '700', true);
+  assert.deepEqual([curso('2027-02'), curso('2027-03'), curso('2027-04')], [72140, 70000, 70000]);
+  assert.equal(api.previsao('2027-01').itens.find(i => i.mes === '2027-03' && i.descricao === 'Curso').valor, 70000);
+  assert.throws(() => api.salvarValorFixa('fixa:curso:2027-03', '0', false), /maior que zero/);
+  assert.throws(() => api.salvarValorFixa('fatura:Inter:2027-03', '10', false), /fixa/i);
 });
