@@ -10,6 +10,8 @@ Controle de gastos em Google Sheets + Apps Script, com importação de cartões 
 
 Cada pessoa usa a própria planilha, o próprio Apps Script e a própria conta Pluggy.
 
+Quer instalar com ajuda de uma IA? Veja o [HANDOVER.md](HANDOVER.md).
+
 ## Instalação
 
 1. **Pluggy:** em https://passport.pluggy.ai, crie a conta e conecte o cartão por **Open Finance**. Se pedirem a senha do banco, pare. Ative o acesso à API e guarde o Client ID, o Client Secret e o Item ID.
