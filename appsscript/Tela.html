@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  :root{--v:#dde31c;--sv:#1f2100;--e:#55580a;--c:#f7f7ef;--t:#20210f;--m:#6c6d58;--l:#e3e4d2;--r:#a63d2f}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--c);color:var(--t);font-size:16px}
+  header{position:sticky;top:0;background:var(--v);color:var(--sv);padding:10px 12px;z-index:1}
+  header select{width:100%;font-size:17px;padding:8px;border-radius:8px;border:0;color:var(--t)}
+  nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  nav button{flex:1 1 auto;white-space:nowrap;background:transparent;color:var(--sv);border:0;border-bottom:3px solid transparent;padding:8px 0;font-size:14px}
+  nav button.on{border-color:var(--sv);font-weight:700}
+  main{max-width:600px;margin:0 auto;padding:12px}
+  .card{background:#fff;border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:10px}
+  .linha{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .m{color:var(--m);font-size:13px}
+  b.v{white-space:nowrap}
+  label{display:block;margin-top:10px;font-size:13px;color:var(--m)}
+  input,select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--l);border-radius:8px;background:#fff}
+  button.p{width:100%;margin-top:12px;background:var(--v);color:var(--sv);font-weight:700;border:0;border-radius:8px;padding:13px;font-size:16px}
+  button.s{background:#fff;border:1px solid var(--e);color:var(--e);border-radius:8px;padding:6px 10px;font-size:13px}
+  button.paga{background:var(--v);color:var(--sv);border-color:var(--v);font-weight:700}
+  .banco{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#fff}
+  .card.cor{border-left:6px solid var(--b)}
+  #busca{margin-bottom:10px}
+  .total{border-top:1px solid var(--l);margin-top:6px;padding-top:6px}
+  .card.previsto{border-style:dashed;border-left-style:solid;opacity:.75}
+  summary{cursor:pointer;list-style:none}
+  summary>span{display:flex}
+  .barra{height:6px;border-radius:3px;background:var(--v);margin:6px 0}
+  .chips{flex-wrap:wrap;gap:6px 12px;font-size:13px}
+  b.v,span.v{white-space:nowrap}
+  .alerta{border-left:6px solid #d99a00}
+  .alerta.estourou{border-left-color:var(--r)}
+  .medidor{height:8px;border-radius:4px;background:var(--l);overflow:hidden;margin:6px 0}
+  .medidor i{display:block;height:100%;background:var(--v)}
+  .perto .medidor i{background:#d99a00}
+  .estourou .medidor i{background:var(--r)}
+  .colunas{display:flex;align-items:flex-end;gap:4px;margin-top:8px}
+  .coluna{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--m)}
+  .coluna i{display:block;width:100%;max-width:48px;border-radius:4px 4px 0 0;background:var(--v)}
+  .coluna.atual i{background:var(--e)}
+  .zap{display:block;margin:8px 0;color:var(--e);text-align:center}
+  dialog button.s{margin-top:8px}
+  .acoes{display:flex;gap:6px;align-items:center}
+  .item{margin-top:8px}
+  .falta b{color:var(--r)}
+  .pulada{opacity:.6}
+  .pulada b.v{text-decoration:line-through}
+  button:disabled{opacity:.5}
+  #aviso{position:fixed;left:12px;right:12px;bottom:12px;padding:12px;border-radius:8px;background:var(--t);color:#fff;display:none}
+  #aviso.erro{background:var(--r)}
+  dialog{border:0;border-radius:12px;width:min(94vw,500px);padding:16px}
+  .pessoa{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;margin-top:8px}
+  @media(max-width:759px){nav button{flex-basis:22%}}
+  /* Computador e tablet: cartões em colunas. No celular nada muda. */
+  @media(min-width:760px){
+    header{padding:10px max(16px,calc((100% - 1168px)/2))}
+    main{max-width:1200px;padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-items:start;align-content:start}
+    main>.card{margin-bottom:0}
+    main>#busca,main>p,main>.largo{grid-column:1/-1}
+    main>#busca{margin-bottom:0}
+    main>.form{grid-column:1/-1;width:100%;max-width:760px;justify-self:center;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}
+    main>.form>button,main>.form>.dica{grid-column:1/-1}
+  }
+</style>
+<header>
+  <select id="mes" aria-label="Mês de vencimento"></select>
+  <nav>
+    <button data-aba="contas" class="on">Contas</button>
+    <button data-aba="compras">Compras</button>
+    <button data-aba="gasto">+ Gasto</button>
+    <button data-aba="pessoas">Pessoas</button>
+    <button data-aba="renda">Renda</button>
+    <button data-aba="previsao">Previsão</button>
+    <button data-aba="painel">Painel</button>
+  </nav>
+</header>
+<main id="main">Carregando…</main>
+<dialog id="dlg"></dialog>
+<div id="aviso" role="status"></div>
+<script>
+let D, aba = 'contas', ocupado = false;
+const $ = s => document.querySelector(s);
+const brl = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const nomeMes = m => new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+function el(tag, props, ...filhos) {
+  const e = Object.assign(document.createElement(tag), props || {});
+  filhos.flat().forEach(f => f != null && e.append(f));
+  return e;
+}
+function aviso(texto, erro) {
+  const a = $('#aviso');
+  a.textContent = texto;
+  a.className = erro ? 'erro' : '';
+  a.style.display = 'block';
+  clearTimeout(a.t);
+  a.t = setTimeout(() => a.style.display = 'none', erro ? 7000 : 2500);
+}
+function chamar(funcao, args, ok) {
+  if (ocupado) return;
+  ocupado = true;
+  document.querySelectorAll('button.p, button.s').forEach(b => b.disabled = true);
+  const fim = () => { ocupado = false; document.querySelectorAll('button.p, button.s').forEach(b => b.disabled = false); };
+  google.script.run
+    .withSuccessHandler(r => { fim(); ok(r); })
+    .withFailureHandler(e => { fim(); aviso(e.message.replace(/^Error: /, ''), true); })[funcao](...args);
+}
+function carregar(mes, msg) {
+  chamar('telaDados', [mes || null], d => { D = d; P = null; G = null; desenharMeses(); desenhar(); if (msg) aviso(msg); });
+}
+function desenharMeses() {
+  const sel = $('#mes');
+  const base = new Date(D.hoje.slice(0, 7) + '-15T12:00:00');
+  sel.replaceChildren();
+  for (let i = -2; i <= 14; i++) {
+    const m = new Date(base.getFullYear(), base.getMonth() + i, 15).toISOString().slice(0, 7);
+    sel.append(el('option', { value: m, textContent: 'Vence em ' + nomeMes(m), selected: m === D.mes }));
+  }
+}
+// Cor de cada cartão [fundo, letra].
+const CORES = { nubank: ['#820ad1'], inter: ['#ff7a00', '#201000'], mercadopago: ['#009ee3', '#00141f'], renner: ['#c8102e'],
+  riachuelo: ['#1a1a1a'], dinheiro: ['#2e7d32'], contasfixas: ['#6c6d58'] };
+const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const corDe = nome => CORES[semAcento(nome).replace(/\s/g, '')];
+function banco(nome) {
+  const [fundo, letra] = corDe(nome) || CORES.contasfixas;
+  return el('span', { className: 'banco', textContent: nome, style: 'background:' + fundo + (letra ? ';color:' + letra : '') });
+}
+function colorir(cartao, nome) {
+  const cor = corDe(nome);
+  if (cor) { cartao.classList.add('cor'); cartao.style.setProperty('--b', cor[0]); }
+  return cartao;
+}
+
+const buscas = {};
+// Campo de busca que esconde os cartões sem as palavras digitadas (descrição, cartão, pessoa ou valor).
+function comBusca(tela, dica, cartoes) {
+  const nada = el('p', { textContent: 'Nada encontrado.', hidden: true });
+  const filtrar = () => {
+    const palavras = semAcento(buscas[tela] || '').split(/\s+/).filter(Boolean);
+    cartoes.forEach(c => c.hidden = !palavras.every(p => semAcento(c.textContent).includes(p)));
+    nada.hidden = cartoes.some(c => !c.hidden);
+  };
+  const entrada = el('input', { id: 'busca', type: 'search', placeholder: dica, ariaLabel: dica, value: buscas[tela] || '',
+    oninput: e => { buscas[tela] = e.target.value; filtrar(); } });
+  filtrar();
+  return [entrada, ...cartoes, nada];
+}
+
+function campo(rotulo, entrada) { return el('label', null, rotulo, entrada); }
+function lista(id, opcoes, escolhido) {
+  return el('select', { id }, opcoes.map(o => el('option', { value: o, textContent: o, selected: o === escolhido })));
+}
+
+function telaContas() {
+  const falta = D.contas.filter(c => !c.paga && !c.pulada).reduce((s, c) => s + c.total, 0);
+  return [
+    ...D.alertas.map(a => el('div', { className: 'card largo alerta' + (a.gasto > a.limite ? ' estourou' : '') },
+      el('b', { textContent: (a.gasto > a.limite ? 'Limite estourado: ' : 'Perto do limite: ') + a.alvo }),
+      el('div', { className: 'm', textContent: brl(a.gasto) + ' de ' + brl(a.limite) + ' na fatura de ' + nomeMes(D.mesAberto) }))),
+    el('div', { className: 'card linha largo' }, el('span', null, 'Falta pagar'), el('b', { className: 'v', textContent: brl(falta) })),
+    ...comBusca('contas', 'Buscar conta', D.contas.map(c => colorir(el('div', { className: 'card linha' + (c.pulada ? ' pulada' : '') },
+      el('div', null, el('div', null, corDe(c.nome) ? banco(c.nome) : c.nome), el('b', { className: 'v', textContent: brl(c.total) }),
+        c.previsto ? el('div', { className: 'm', textContent: 'inclui ' + brl(c.previsto) + ' previsto' }) : null,
+        c.pulada ? el('div', { className: 'm', textContent: 'Não vou pagar neste mês' }) : null),
+      el('div', { className: 'acoes' },
+        c.fixa ? el('button', { className: 's', textContent: c.pulada ? 'Desfazer' : 'Pular mês',
+          onclick: () => chamar('marcarPulada', [c.chave, !c.pulada], () => carregar(D.mes)) }) : null,
+        c.pulada ? null : el('button', { className: 's' + (c.paga ? ' paga' : ''), textContent: c.paga ? '✓ Pago' : 'Marcar pago',
+          onclick: () => chamar('marcarPaga', [c.chave, !c.paga, c.total], () => carregar(D.mes)) }))), c.nome))),
+  ];
+}
+
+function telaCompras() {
+  if (!D.itens.length) return [el('p', { textContent: 'Nada neste mês.' })];
+  return comBusca('compras', 'Buscar compra, cartão, pessoa ou valor', D.itens.map(i => {
+    const outros = i.partes.filter(p => p.pessoa !== D.dono);
+    return colorir(el('div', { className: 'card' + (i.previsto ? ' previsto' : '') },
+      el('div', { className: 'linha' }, el('span', { textContent: i.descricao }), el('b', { className: 'v', textContent: brl(i.valor) })),
+      el('div', { className: 'linha' },
+        el('span', { className: 'm' }, banco(i.cartao), ' ' + [i.previsto ? 'previsto, dia ' + i.dia : i.recorrente ? 'todo mês' : '', i.dataCompra ? i.dataCompra.split('-').reverse().join('/') : '', i.parcela, outros.length ? i.partes.map(p => p.pessoa + ' ' + brl(p.valor)).join(' · ') : ''].filter(Boolean).join(' · ')),
+        el('div', { className: 'acoes' },
+          i.recorrente ? el('button', { className: 's', textContent: 'Parar de repetir', onclick: () => chamar('pararRecorrente', [i.recorrente], () => carregar(D.mes, 'Não repete mais')) })
+            : i.repetivel ? el('button', { className: 's', textContent: 'Repetir todo mês', onclick: () => chamar('marcarRecorrente', [i.chave], () => carregar(D.mes, 'Vai aparecer nos próximos meses')) }) : null,
+          el('button', { className: 's', textContent: 'Ratear', onclick: () => abrirRateio(i) })))), i.cartao);
+  }));
+}
+
+// Caixa com uma linha por pessoa; vazio = não participa.
+function camposDivisao(partes, total) {
+  return D.pessoas.map(p => {
+    const atual = partes.find(x => x.pessoa === p);
+    return el('div', { className: 'pessoa' }, el('span', { textContent: p }),
+      el('input', { inputMode: 'decimal', placeholder: 'R$', value: atual ? (atual.valor / 100).toFixed(2).replace('.', ',') : '', ariaLabel: 'Valor de ' + p, className: 'parte', name: p }));
+  });
+}
+const numero = t => Number(String(t).replace(/\./g, '').replace(',', '.'));
+function lerDivisao(raiz, total) {
+  const usados = [...raiz.querySelectorAll('.parte')].filter(i => i.value.trim()).map(i => ({ pessoa: i.name, valor: Math.round(numero(i.value) * 100) }));
+  if (!usados.length) return [];
+  const soma = usados.reduce((s, u) => s + u.valor, 0);
+  if (soma !== total) throw new Error('As partes somam ' + brl(soma) + ' e o total é ' + brl(total));
+  return usados.map(u => ({ pessoa: u.pessoa, percentual: u.valor / total * 100 }));
+}
+function abrirRateio(i) {
+  const d = $('#dlg');
+  const campos = el('div', null, camposDivisao(i.partes, i.valor));
+  const meio = el('button', { className: 's', type: 'button', textContent: 'Meio a meio com ' + D.parceiro, onclick: () => {
+    const mae = Math.floor(i.valor / 2);
+    campos.querySelectorAll('.parte').forEach(x => x.value = x.name === D.dono ? ((i.valor - mae) / 100).toFixed(2).replace('.', ',') : x.name === D.parceiro ? (mae / 100).toFixed(2).replace('.', ',') : '');
+  } });
+  d.replaceChildren(
+    el('b', { textContent: i.descricao + ' — ' + brl(i.valor) }),
+    el('p', { className: 'm', textContent: i.parcela ? 'Vale para todas as parcelas desta compra.' : i.cartao === 'Contas fixas' ? 'Vale para todos os meses.' : 'Deixe em branco para ficar só com você.' }),
+    meio, campos,
+    el('button', { className: 'p', textContent: 'Salvar', onclick: () => {
+      try { const div = lerDivisao(campos, i.valor); chamar('salvarRateio', [i.chave, div, i.recorrente || ''], () => { d.close(); carregar(D.mes, 'Rateio salvo'); }); }
+      catch (e) { d.close(); aviso(e.message, true); }
+    } }),
+    el('button', { className: 's', textContent: 'Cancelar', onclick: () => d.close() }));
+  d.showModal();
+}
+
+function telaGasto() {
+  const f = el('div', { className: 'card form' },
+    campo('Onde foi', lista('g-cartao', D.cartoes.filter(c => D.automaticos.indexOf(c) < 0), 'Dinheiro')),
+    campo('Descrição', el('input', { id: 'g-desc' })),
+    campo('Valor (se parcelado, o valor de cada parcela)', el('input', { id: 'g-valor', inputMode: 'decimal' })),
+    campo('Parcelas', el('input', { id: 'g-parc', type: 'number', min: 1, max: 48, value: 1 })),
+    campo('Categoria', lista('g-cat', D.categorias, 'Outros')),
+    campo('Data da compra', el('input', { id: 'g-data', type: 'date', value: D.hoje })),
+    campo('Primeira parcela vence no mês', el('input', { id: 'g-mes', type: 'month', value: D.mes })),
+    campo('De quem é', lista('g-quem', ['Só minha'].concat(D.parceiro ? ['Meio a meio com ' + D.parceiro] : [], D.pessoas.filter(p => p !== D.dono).map(p => 'Toda de ' + p)), 'Só minha')),
+    el('button', { className: 'p', textContent: 'Salvar gasto', onclick: () => {
+      const q = $('#g-quem').value;
+      const divisao = q === 'Só minha' ? [] : q.startsWith('Toda de ') ? [{ pessoa: q.slice(8), percentual: 100 }] : [{ pessoa: D.dono, percentual: 50 }, { pessoa: D.parceiro, percentual: 50 }];
+      const g = { cartao: $('#g-cartao').value, descricao: $('#g-desc').value, valor: $('#g-valor').value, parcelas: $('#g-parc').value,
+        categoria: $('#g-cat').value, data: $('#g-data').value, mes: $('#g-mes').value, divisao };
+      chamar('salvarGasto', [g], () => { aba = 'compras'; marcarAba(); carregar(g.mes, 'Gasto salvo'); });
+    } }));
+  return [f];
+}
+
+function telaPessoas() {
+  const ativos = D.saldos.filter(s => s.pessoa !== D.dono && (s.devido || s.pago || s.credito));
+  const comValor = D.saldos.filter(s => s.devido);
+  const resumo = el('div', { className: 'card' }, el('b', { textContent: 'Total por pessoa no mês' }),
+    comValor.map(s => el('div', { className: 'linha' }, el('span', { textContent: s.pessoa }), el('b', { className: 'v', textContent: brl(s.devido) }))),
+    el('div', { className: 'linha total' }, el('span', { textContent: 'Total' }), el('b', { className: 'v', textContent: brl(comValor.reduce((t, s) => t + s.devido, 0)) })));
+  return [
+    resumo,
+    ...ativos.map(s => el('div', { className: 'card' },
+      el('div', { className: 'linha' }, el('b', { textContent: s.pessoa }), el('b', { className: 'v', textContent: s.falta >= 0 ? 'Falta ' + brl(s.falta) : 'Sobra ' + brl(-s.falta) })),
+      el('div', { className: 'linha' },
+        el('span', { className: 'm', textContent: 'Do mês ' + brl(s.devido) + (s.pago ? ' · pago ' + brl(s.pago) : '') + (s.credito ? ' · crédito ' + brl(s.credito) : '') }),
+        el('button', { className: 's', textContent: 'Exportar resumo', onclick: () => exportar(s.pessoa) })))),
+    ativos.length ? null : el('p', { textContent: 'Ninguém além de você neste mês. Use “Ratear” em Compras.' }),
+    el('div', { className: 'card' }, el('b', { textContent: 'Registrar pagamento recebido' }),
+      campo('Quem pagou', lista('p-quem', D.pessoas.filter(p => p !== D.dono), D.parceiro)),
+      campo('Valor', el('input', { id: 'p-valor', inputMode: 'decimal' })),
+      campo('Data', el('input', { id: 'p-data', type: 'date', value: D.hoje })),
+      campo('Referente ao vencimento', el('input', { id: 'p-mes', type: 'month', value: D.mes })),
+      el('button', { className: 'p', textContent: 'Salvar pagamento', onclick: () => {
+        const p = { pessoa: $('#p-quem').value, valor: $('#p-valor').value, data: $('#p-data').value, mes: $('#p-mes').value };
+        chamar('salvarPagamento', [p], () => carregar(p.mes, 'Pagamento salvo'));
+      } })),
+  ];
+}
+function telaRenda() {
+  const linha = (rotulo, valor, classe) => el('div', { className: 'linha' + (classe ? ' ' + classe : '') }, el('span', { textContent: rotulo }), el('b', { className: 'v', textContent: brl(valor) }));
+  const entrou = D.renda.reduce((s, r) => s + r.valor, 0);
+  const minha = (D.saldos.find(s => s.pessoa === D.dono) || { devido: 0 }).devido;
+  const g = D.guardado;
+  return [
+    el('div', { className: 'card' }, linha('Entradas', entrou), linha('Minha parte das contas', minha),
+      linha(entrou >= minha ? 'Sobra' : 'Falta', Math.abs(entrou - minha), 'total' + (entrou >= minha ? '' : ' falta'))),
+    el('div', { className: 'card' }, el('b', { textContent: 'Dinheiro para as contas deste mês' }),
+      D.renda.map(r => el('div', { className: 'linha item' }, el('span', { textContent: r.tipo }),
+        el('div', { className: 'acoes' }, el('b', { className: 'v', textContent: brl(r.valor) }),
+          el('button', { className: 's', textContent: 'Apagar', onclick: () => {
+            if (confirm('Apagar ' + r.tipo + ' de ' + brl(r.valor) + '?')) chamar('apagarRenda', [r.id], () => carregar(D.mes, 'Entrada apagada'));
+          } })))),
+      campo('Tipo', lista('r-tipo', D.tiposRenda, 'Salário')),
+      campo('Valor', el('input', { id: 'r-valor', inputMode: 'decimal' })),
+      el('button', { className: 'p', textContent: 'Adicionar entrada', onclick: () =>
+        chamar('salvarRenda', [{ tipo: $('#r-tipo').value, valor: $('#r-valor').value, mes: D.mes }], () => carregar(D.mes, 'Entrada salva')) })),
+    el('div', { className: 'card' }, el('b', { textContent: 'Dinheiro guardado' }),
+      g ? linha('Informado em ' + g.data.split('-').reverse().join('/'), g.valor) : el('p', { className: 'm', textContent: 'Nada informado ainda.' }),
+      campo('Quanto tenho guardado agora', el('input', { id: 'gd-valor', inputMode: 'decimal' })),
+      el('button', { className: 'p', textContent: 'Atualizar guardado', onclick: () =>
+        chamar('salvarGuardado', [{ valor: $('#gd-valor').value, mes: D.mes }], () => carregar(D.mes, 'Guardado atualizado')) })),
+  ];
+}
+function exportar(pessoa) {
+  chamar('textoExportacao', [pessoa, D.mes], texto => {
+    const d = $('#dlg');
+    const caixa = el('textarea', { rows: 14, value: texto, readOnly: true });
+    d.replaceChildren(caixa,
+      el('button', { className: 'p', textContent: 'Copiar', onclick: () => {
+        caixa.select();
+        const ok = document.execCommand('copy');
+        aviso(ok ? 'Copiado' : 'Selecione o texto e copie', !ok);
+        if (ok) d.close();
+      } }),
+      el('button', { className: 's', textContent: 'Baixar PDF', onclick: () => chamar('pdfExportacao', [pessoa, D.mes], pdf => {
+        el('a', { href: 'data:application/pdf;base64,' + pdf.dados, download: pdf.nome }).click();
+      }) }),
+      el('a', { className: 'zap', textContent: 'Enviar no WhatsApp', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(texto) }),
+      el('button', { className: 's', textContent: 'Fechar', onclick: () => d.close() }));
+    d.showModal();
+  });
+}
+
+// Colunas por mês; o mês escolhido no topo fica em destaque.
+const curto = m => new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+function colunas(dados) {
+  const maior = Math.max(1, ...dados.map(d => d.total));
+  return el('div', { className: 'colunas' }, dados.map(d => el('div', { className: 'coluna' + (d.mes === D.mes ? ' atual' : ''), title: nomeMes(d.mes) + ': ' + brl(d.total) },
+    el('span', { textContent: (d.total / 100000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' }),
+    el('i', { style: 'height:' + Math.max(2, d.total / maior * 120) + 'px' }),
+    el('span', { textContent: curto(d.mes) }))));
+}
+
+let G = null;
+function telaPainel() {
+  if (!G || G.mes !== D.mes) {
+    const mes = D.mes;
+    chamar('painel', [mes], r => { G = r; if (aba === 'painel') desenhar(); });
+    return [el('p', { textContent: 'Calculando…' })];
+  }
+  const maior = Math.max(1, ...G.categorias.map(c => c.total));
+  const barra = (pct) => el('div', { className: 'medidor' }, el('i', { style: 'width:' + Math.min(100, pct) + '%' }));
+  const alvos = lista('l-cat', D.categorias, 'Transporte');
+  const palavra = el('input', { id: 'l-nome', placeholder: 'Ex.: Uber' });
+  const porNome = campo('Nome que aparece na compra', palavra), porCat = campo('Categoria', alvos);
+  porCat.hidden = true;
+  const tipo = el('select', { id: 'l-tipo', onchange: e => { porCat.hidden = e.target.value !== 'categoria'; porNome.hidden = !porCat.hidden; } },
+    el('option', { value: 'nome', textContent: 'Pelo nome da compra' }), el('option', { value: 'categoria', textContent: 'Por categoria' }));
+  return [
+    el('p', { className: 'm', textContent: 'Só a sua parte, na fatura que vence em ' + nomeMes(D.mes) + '. As compras de hoje entram em ' + nomeMes(D.mesAberto) + '.' }),
+    el('div', { className: 'card' }, el('b', { textContent: 'Meus limites' }),
+      G.limites.length ? G.limites.map(l => {
+        const pct = l.gasto / l.limite * 100;
+        return el('div', { className: 'item ' + (l.gasto > l.limite ? 'estourou' : pct >= 80 ? 'perto' : '') },
+          el('div', { className: 'linha' }, el('span', { textContent: l.alvo }),
+            el('button', { className: 's', textContent: 'Apagar', onclick: () => {
+              if (confirm('Apagar o limite de ' + l.alvo + '?')) chamar('apagarLimite', [l.id], () => carregar(D.mes, 'Limite apagado'));
+            } })),
+          barra(pct),
+          el('div', { className: 'm', textContent: brl(l.gasto) + ' de ' + brl(l.limite) + ' · ' + (l.gasto > l.limite ? 'passou ' + brl(l.gasto - l.limite) : 'resta ' + brl(l.limite - l.gasto)) }));
+      }) : el('p', { className: 'm', textContent: 'Nenhum limite ainda. Crie o primeiro abaixo.' })),
+    el('div', { className: 'card' }, el('b', { textContent: 'Minha evolução por mês' }), colunas(G.evolucao)),
+    el('div', { className: 'card' }, el('b', { textContent: 'Onde gastei neste mês' }),
+      G.categorias.map(c => el('div', { className: 'item' },
+        el('div', { className: 'linha' }, el('span', { textContent: c.nome }), el('b', { className: 'v', textContent: brl(c.total) })),
+        barra(c.total / maior * 100)))),
+    el('div', { className: 'card' }, el('b', { textContent: 'Novo limite por mês' }),
+      campo('Como limitar', tipo), porNome, porCat,
+      campo('Valor máximo', el('input', { id: 'l-valor', inputMode: 'decimal' })),
+      el('button', { className: 'p', textContent: 'Salvar limite', onclick: () => {
+        const l = { tipo: tipo.value, alvo: tipo.value === 'nome' ? palavra.value : alvos.value, valor: $('#l-valor').value };
+        chamar('salvarLimite', [l], () => carregar(D.mes, 'Limite salvo'));
+      } })),
+  ];
+}
+
+let P = null, filtroPessoa = '', filtroCartao = '';
+function telaPrevisao() {
+  if (!P || P.inicio !== D.mes) {
+    const inicio = D.mes;
+    chamar('previsao', [inicio], r => { P = Object.assign(r, { inicio }); if (aba === 'previsao') desenhar(); });
+    return [el('p', { textContent: 'Calculando…' })];
+  }
+  const filtro = (id, rotulo, opcoes, atual, mudar) => campo(rotulo, el('select', { id, onchange: e => { mudar(e.target.value); desenhar(); } },
+    el('option', { value: '', textContent: 'Todos' }), opcoes.map(o => el('option', { value: o, textContent: o, selected: o === atual }))));
+  // Com uma pessoa escolhida, cada item vale só a parte dela.
+  const itens = P.itens.filter(i => !filtroCartao || i.cartao === filtroCartao)
+    .map(i => filtroPessoa ? Object.assign({}, i, { valor: i.partes.filter(p => p.pessoa === filtroPessoa).reduce((s, p) => s + p.valor, 0) }) : i)
+    .filter(i => i.valor);
+  const soma = lista => lista.reduce((s, i) => s + i.valor, 0);
+  const meses = P.meses.map(m => ({ mes: m, itens: itens.filter(i => i.mes === m) }));
+  const maior = Math.max(1, ...meses.map(m => soma(m.itens)));
+  return [
+    el('div', { className: 'card largo form' },
+      filtro('f-pessoa', 'Pessoa', D.pessoas, filtroPessoa, v => filtroPessoa = v),
+      filtro('f-cartao', 'Cartão', [...new Set(P.itens.map(i => i.cartao))].sort(), filtroCartao, v => filtroCartao = v),
+      el('p', { className: 'm dica', textContent: 'Soma o que já se sabe: parcelas, contas fixas e compras que repetem. Compras novas entram quando o banco enviar.' })),
+    el('div', { className: 'card largo' }, el('b', { textContent: 'Valores por mês' }), colunas(meses.map(m => ({ mes: m.mes, total: soma(m.itens) })))),
+    ...meses.map(m => el('details', { className: 'card' },
+      el('summary', null,
+        el('span', { className: 'linha' }, el('span', { textContent: nomeMes(m.mes) }), el('b', { className: 'v', textContent: brl(soma(m.itens)) })),
+        el('span', { className: 'barra', style: 'width:' + Math.max(0, soma(m.itens)) / maior * 100 + '%' }),
+        el('span', { className: 'chips' }, [...new Set(m.itens.map(i => i.cartao))].sort().map(c =>
+          el('span', null, banco(c), ' ' + brl(soma(m.itens.filter(i => i.cartao === c))))))),
+      m.itens.sort((x, y) => y.valor - x.valor).map(i => el('div', { className: 'linha item' },
+        el('span', null, i.descricao, el('span', { className: 'm', textContent: ' ' + [i.cartao, i.parcela, i.previsto ? 'previsto' : ''].filter(Boolean).join(' · ') })),
+        el('span', { className: 'v', textContent: brl(i.valor) }))))),
+  ];
+}
+
+function desenhar() {
+  const telas = { contas: telaContas, compras: telaCompras, gasto: telaGasto, pessoas: telaPessoas, renda: telaRenda, previsao: telaPrevisao, painel: telaPainel };
+  $('#main').replaceChildren(...telas[aba]().filter(Boolean));
+}
+function marcarAba() { document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.aba === aba ? 'on' : ''); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { aba = b.dataset.aba; marcarAba(); if (D) desenhar(); });
+$('#mes').onchange = e => carregar(e.target.value);
+carregar();
+</script>
