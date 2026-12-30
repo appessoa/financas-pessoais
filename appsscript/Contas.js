@@ -413,6 +413,8 @@ function textoExportacao(pessoa, mes) {
   const linhas = [pessoa + ' — vencimento ' + mes.slice(5) + '/' + mes.slice(0, 4), ''];
   Object.keys(grupos).sort().forEach(c => linhas.push(c + ' — ' + formatarBRL(grupos[c].total), ...grupos[c].linhas, ''));
   linhas.push('Total do mês: ' + formatarBRL(s.devido), '');
+  // A minha parte não tem cobrança: o demonstrativo acaba no total.
+  if (pessoa === CONFIG.dono) return linhas.join('\n').trim();
   const pagos = b.pagamentos.filter(p => p.pessoa === pessoa && String(p.mes) === mes);
   if (pagos.length) linhas.push('Pagamentos recebidos:', ...pagos.map(p => '• ' + br(p.data) + ' — ' + formatarBRL(paraCentavos(Number(p.valor)))), '');
   if (s.credito) linhas.push('Crédito anterior: ' + formatarBRL(s.credito));

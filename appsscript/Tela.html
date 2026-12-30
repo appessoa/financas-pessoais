@@ -63,6 +63,7 @@
     main>.form{grid-column:1/-1;width:100%;max-width:760px;justify-self:center;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}
     main>.form>button,main>.form>.dica{grid-column:1/-1}
   }
+  .gente + .gente { border-top: 1px solid rgba(0,0,0,.1); margin-top: 10px; padding-top: 10px; }
 </style>
 <header>
   <select id="mes" aria-label="Mês de vencimento"></select>
@@ -262,14 +263,19 @@ function telaPessoas() {
   const resumo = el('div', { className: 'card' }, el('b', { textContent: 'Total por pessoa no mês' }),
     comValor.map(s => el('div', { className: 'linha' }, el('span', { textContent: s.pessoa }), el('b', { className: 'v', textContent: brl(s.devido) }))),
     el('div', { className: 'linha total' }, el('span', { textContent: 'Total' }), el('b', { className: 'v', textContent: brl(comValor.reduce((t, s) => t + s.devido, 0)) })));
+  const minha = D.saldos.find(s => s.pessoa === D.dono);
+  // Um cartão só, para as pessoas ficarem juntas em qualquer largura de tela.
+  const bloco = (nome, valor, detalhe, pessoa) => el('div', { className: 'gente' },
+    el('div', { className: 'linha' }, el('b', { textContent: nome }), el('b', { className: 'v', textContent: valor })),
+    el('div', { className: 'linha' }, el('span', { className: 'm', textContent: detalhe }),
+      el('button', { className: 's', textContent: 'Exportar resumo', onclick: () => exportar(pessoa) })));
   return [
     resumo,
-    ...ativos.map(s => el('div', { className: 'card' },
-      el('div', { className: 'linha' }, el('b', { textContent: s.pessoa }), el('b', { className: 'v', textContent: s.falta >= 0 ? 'Falta ' + brl(s.falta) : 'Sobra ' + brl(-s.falta) })),
-      el('div', { className: 'linha' },
-        el('span', { className: 'm', textContent: 'Do mês ' + brl(s.devido) + (s.pago ? ' · pago ' + brl(s.pago) : '') + (s.credito ? ' · crédito ' + brl(s.credito) : '') }),
-        el('button', { className: 's', textContent: 'Exportar resumo', onclick: () => exportar(s.pessoa) })))),
-    ativos.length ? null : el('p', { textContent: 'Ninguém além de você neste mês. Use “Ratear” em Compras.' }),
+    el('div', { className: 'card' },
+      minha && minha.devido ? bloco('Minha parte', brl(minha.devido), 'Tudo o que é seu neste mês', minha.pessoa) : null,
+      ativos.map(s => bloco(s.pessoa, s.falta >= 0 ? 'Falta ' + brl(s.falta) : 'Sobra ' + brl(-s.falta),
+        'Do mês ' + brl(s.devido) + (s.pago ? ' · pago ' + brl(s.pago) : '') + (s.credito ? ' · crédito ' + brl(s.credito) : ''), s.pessoa)),
+      ativos.length ? null : el('p', { textContent: 'Ninguém além de você neste mês. Use “Ratear” em Compras.' })),
     el('div', { className: 'card' }, el('b', { textContent: 'Registrar pagamento recebido' }),
       campo('Quem pagou', lista('p-quem', D.pessoas.filter(p => p !== D.dono), D.parceiro)),
       campo('Valor', el('input', { id: 'p-valor', inputMode: 'decimal' })),
