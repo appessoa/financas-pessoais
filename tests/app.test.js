@@ -234,3 +234,12 @@ test('valor de conta fixa pode mudar só num mês ou dali em diante', () => {
   assert.throws(() => api.salvarValorFixa('fixa:curso:2027-03', '0', false), /maior que zero/);
   assert.throws(() => api.salvarValorFixa('fatura:Inter:2027-03', '10', false), /fixa/i);
 });
+
+test('o meu demonstrativo termina no total do mês, sem "a pagar"', () => {
+  const { api } = ambiente([linha('a')]);
+  api.salvarRateio(api.telaDados('2027-02').itens.find(i => i.cartao === 'MercadoPago').chave, meio);
+  const texto = api.textoExportacao('Eu', '2027-02');
+  assert.match(texto, /^Eu — vencimento 02\/2027/);
+  assert.match(texto, /Total do mês: R\$ [\d.]+,\d\d$/);
+  assert.doesNotMatch(texto, /Total a pagar|Sobra a seu favor/);
+});
